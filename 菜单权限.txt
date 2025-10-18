@@ -1,0 +1,67 @@
+// 后台返回的权限菜单列表（超管可见厂商管理，普通角色无）
+{
+  "code": 200,
+  "data": {
+    "userInfo": {
+      "id": 1,
+      "username": "admin",
+      "role": "super_admin" // 角色标识（超管/普通管理员等）
+    },
+    "menuList": [ // 仅返回当前角色有权限的菜单
+      {
+        "id": 1,
+        "name": "首页", // 菜单名称（面包屑/侧边栏显示）
+        "path": "/dashboard", // 前端路由路径
+        "component": "pages/Dashboard/index", // 前端组件路径（用于动态加载）
+        "icon": "HomeOutlined", // 图标（Ant Design Icons 名称）
+        "children": [] // 无子菜单
+      },
+      {
+        "id": 2,
+        "name": "厂商管理", // 仅超管返回该菜单
+        "path": "/manufacturer",
+        "component": "pages/Manufacturer/index",
+        "icon": "CompanyOutlined",
+        "children": []
+      },
+      {
+        "id": 3,
+        "name": "学校管理",
+        "path": "/school",
+        "component": "pages/School/index",
+        "icon": "SchoolOutlined",
+        "children": [ // 子菜单（年级/班级/学生，仅作为学校管理的子路由，不单独显示在侧边栏）
+          {
+            "id": 31,
+            "name": "年级列表",
+            "path": "/school/:schoolId/grade", // 动态路由（携带学校ID）
+            "component": "pages/School/GradeList",
+            "children": []
+          },
+          {
+            "id": 32,
+            "name": "班级列表",
+            "path": "/school/:schoolId/grade/:gradeId/class", // 动态路由（学校ID+年级ID）
+            "component": "pages/School/ClassList",
+            "children": []
+          },
+          {
+            "id": 33,
+            "name": "学生列表",
+            "path": "/school/:schoolId/grade/:gradeId/class/:classId/student",
+            "component": "pages/School/StudentList",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": 4,
+        "name": "全校学生查询",
+        "path": "/student-query",
+        "component": "pages/StudentQuery/index",
+        "icon": "SearchOutlined",
+        "children": []
+      }
+    ]
+  }
+}

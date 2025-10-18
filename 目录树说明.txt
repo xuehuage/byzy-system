@@ -1,0 +1,37 @@
+admin-system/
+├─ public/                 # 静态资源（favicon、图标等）
+├─ src/
+│  ├─ api/                 # 接口请求封装（按模块划分）
+│  │  ├─ auth.ts           # 登录/权限相关接口
+│  │  ├─ manufacturer.ts   # 厂商管理接口
+│  │  ├─ school.ts         # 学校管理接口
+│  │  ├─ grade.ts          # 年级管理接口
+│  │  ├─ class.ts          # 班级管理接口
+│  │  └─ student.ts        # 学生管理接口
+│  ├─ assets/              # 静态资源（图片、样式变量等）
+│  ├─ components/          # 通用组件
+│  │  ├─ layout/           # 布局组件（Header、Sider、Footer）
+│  │  ├─ common/           # 通用UI组件（如表格分页、搜索框）
+│  │  └─ forms/            # 表单组件（如厂商表单、学校表单）
+│  ├─ hooks/               # 自定义Hooks
+│  │  ├─ useAuth.ts        # 登录状态相关Hook
+│  │  └─ useRequest.ts     # 请求封装Hook
+│  ├─ pages/               # 页面组件（按功能模块划分）
+│  │  ├─ login/            # 登录页
+│  │  ├─ dashboard/        # 首页/仪表盘
+│  │  ├─ manufacturer/     # 厂商管理页（列表、新增、编辑）
+│  │  ├─ school/           # 学校管理页
+│  │  ├─ grade/            # 年级管理页
+│  │  ├─ class/            # 班级管理页
+│  │  └─ student/          # 学生管理页（含Excel导入）
+│  ├─ router/              # 路由配置
+│  │  └─ index.tsx         # 路由表及路由守卫
+│  ├─ store/               # 状态管理
+│  │  └─ authStore.ts      # 登录状态存储
+│  ├─ types/               # TypeScript类型定义（与后端对应）
+│  ├─ utils/               # 工具函数
+│  │  ├─ request.ts        # axios封装（拦截器、错误处理）
+│  │  └─ format.ts         # 格式化工具（日期、数字等）
+│  ├─ App.tsx              # 根组件
+│  └─ main.tsx             # 入口文件
+└─ vite.config.ts          # 项目配置
