@@ -1,13 +1,13 @@
 import axios, {
     type AxiosInstance,
-    type InternalAxiosRequestConfig,  // 注意这里使用 InternalAxiosRequestConfig
+    type InternalAxiosRequestConfig,
     type AxiosResponse,
     type AxiosError,
     type AxiosRequestConfig,
 } from 'axios';
 import { type ApiResponse, type RequestOptions, type ApiError } from '../types/api';
-import { messageApi } from './message';
 import { useAuthStore } from '../store/authStore';
+import { messageApi } from './message';
 
 // 创建axios实例
 const axiosInstance: AxiosInstance = axios.create({
@@ -18,20 +18,22 @@ const axiosInstance: AxiosInstance = axios.create({
     },
 });
 
-// 请求拦截器 - 修正类型
+// 防止重复处理401错误的标志
+let isHandling401 = false;
+
+// 请求拦截器
 axiosInstance.interceptors.request.use(
-    (config: InternalAxiosRequestConfig) => {  // 使用 InternalAxiosRequestConfig
+    (config: InternalAxiosRequestConfig) => {
         // 添加认证token
         const { token: storeToken } = useAuthStore.getState();
         const token = localStorage.getItem('auth_token');
         if (storeToken || token) {
-            // 确保headers存在
             config.headers = config.headers || {};
             config.headers.Authorization = `Bearer ${storeToken || token}`;
         }
         return config;
     },
-    (error: AxiosError<ApiResponse>) => {  // 这里也指定泛型类型
+    (error: AxiosError<ApiResponse>) => {
         return Promise.reject(wrapError(error));
     }
 );
@@ -40,28 +42,40 @@ axiosInstance.interceptors.request.use(
 axiosInstance.interceptors.response.use(
     (response: AxiosResponse<ApiResponse>) => {
         const { code, message: msg } = response.data;
-
-        // 业务成功状态码（根据实际后端约定调整）
+        console.log('code:', code)
+        // 业务成功状态码处理
         if (code === 200) {
-            // 保持返回完整的 AxiosResponse 对象，而不是仅返回 data
             return response;
         }
 
-        // 业务错误统一处理（非200状态码）
+        // 业务错误处理
         const error = new Error(msg) as ApiError;
         error.code = code;
         error.response = response;
-
-        // // 全局错误提示（业务错误）
-        // messageApi.error(msg || `操作失败 (${code})`);
-
         return Promise.reject(error);
     },
     (error: AxiosError<ApiResponse>) => {
         const wrappedError = wrapError(error);
 
-        // // 全局错误提示（HTTP错误）
-        // messageApi.error(wrappedError.message);
+        // 处理401错误（无效的token）
+        if (wrappedError.code === 401 && !isHandling401) {
+            isHandling401 = true; // 防止重复处理
+
+            // 显示错误信息
+            messageApi.error(wrappedError.message || '登录已过期，请重新登录');
+
+            // 调用登出方法，清除token并跳转登录页
+            const { logout } = useAuthStore.getState();
+            logout();
+
+            // 重置标志位（使用setTimeout确保跳转完成后再重置）
+            setTimeout(() => {
+                isHandling401 = false;
+            }, 1000);
+        } else if (wrappedError.code !== 401) {
+            // 其他错误正常提示
+            messageApi.error(wrappedError.message);
+        }
 
         return Promise.reject(wrappedError);
     }
@@ -70,13 +84,13 @@ axiosInstance.interceptors.response.use(
 /**
  * 包装错误信息
  */
-function wrapError(error: AxiosError<ApiResponse>): ApiError {  // 明确指定AxiosError的响应数据类型为ApiResponse
+function wrapError(error: AxiosError<ApiResponse>): ApiError {
     const wrappedError = new Error('网络请求失败') as ApiError;
 
     if (error.response) {
         const { data, status } = error.response;
         wrappedError.code = status;
-        wrappedError.response = error.response;  // 此时response.data类型会匹配ApiResponse
+        wrappedError.response = error.response;
 
         if (data && data.message) {
             wrappedError.message = data.message;
@@ -108,32 +122,24 @@ export async function request<T = any>(
     } = options;
 
     try {
-        // 这里的 response 是完整的 AxiosResponse 对象
         const response = await axiosInstance.request<ApiResponse<T>>(config);
         const { data: apiData } = response.data;
-
-
-
-        // 转换响应数据（返回业务数据部分）
         return transformResponse ? transformResponse(apiData) : apiData;
     } catch (error) {
         const apiError = error as ApiError;
 
-        // // 自定义错误处理
-        // if (errorHandler) {
-        //     errorHandler(apiError);
-        // } else if (showError) {
-        //     // 默认错误提示
-        //   messageApi.error(apiError.message);
-        // }
-        messageApi.error(apiError.message);
+        if (errorHandler) {
+            errorHandler(apiError);
+        } else if (showError && apiError.code !== 401) {
+            // 401错误已在拦截器处理，这里不再重复提示
+            messageApi.error(apiError.message);
+        }
 
         throw apiError;
     }
 }
-/**
- * GET请求
- */
+
+// 其他请求方法封装（get, post, put, delete）保持不变
 export function get<T = any>(
     url: string,
     params?: Record<string, any>,
@@ -142,9 +148,6 @@ export function get<T = any>(
     return request<T>({ url, method: 'get', params }, options);
 }
 
-/**
- * POST请求
- */
 export function post<T = any>(
     url: string,
     data?: any,
@@ -153,9 +156,6 @@ export function post<T = any>(
     return request<T>({ url, method: 'post', data }, options);
 }
 
-/**
- * PUT请求
- */
 export function put<T = any>(
     url: string,
     data?: any,
@@ -164,9 +164,6 @@ export function put<T = any>(
     return request<T>({ url, method: 'put', data }, options);
 }
 
-/**
- * DELETE请求
- */
 export function del<T = any>(
     url: string,
     params?: Record<string, any>,
@@ -174,6 +171,7 @@ export function del<T = any>(
 ) {
     return request<T>({ url, method: 'delete', params }, options);
 }
+
 export { axiosInstance };
 
 export default {
@@ -183,4 +181,3 @@ export default {
     put,
     delete: del,
 };
-

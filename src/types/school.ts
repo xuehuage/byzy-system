@@ -1,3 +1,5 @@
+import type { Class, Grade } from "./students";
+
 export interface SchoolItem {
     id: number;
     name: string;
@@ -7,7 +9,8 @@ export interface SchoolItem {
     updated_at: string;
     type: number;
     status: number;
-    grades?: { grade: string, class: string }[]
+    grades?: Grade[]
+    classes?: Class[]
 }
 
 export interface SchoolParams {

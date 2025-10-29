@@ -24,3 +24,7 @@ export const formatSchoolsType = (val: SchoolItem['type']): string => {
     }
     return res
 }
+
+export const formatUniformOrder = () => {
+
+}

@@ -1,40 +1,28 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import request, { axiosInstance } from '../utils/request';
-import { login as apiLogin, getAuthMenu as apiGetAuthMenu } from '../api/auth';
+import { login as apiLogin } from '../api/auth';
+import { getAuthMenu } from '../api/auth';
 
-// 菜单数据类型定义
+// 定义状态类型
 export interface MenuItemType {
     id: number;
     name: string;
     path: string;
     component: string;
-    icon?: string;
-    showInMenu: number;
     children?: MenuItemType[];
-}
-
-// 用户信息类型
-export interface UserInfoType {
-    id: number;
-    username: string;
-    role: string;
-    avatar?: string;
+    icon?: string;
 }
 
 interface AuthState {
     token: string | null;
-    userInfo: UserInfoType | null;
-    authMenus: MenuItemType[]; // 权限菜单列表（后台返回）
-    isLoading: boolean; // 权限加载中状态
+    userInfo: any | null;
+    authMenus: MenuItemType[];
+    isLoading: boolean;
+    isAuthenticated: boolean;
 
-    // 登录：获取token、用户信息、权限菜单
     login: (username: string, password: string) => Promise<void>;
-    // 退出登录：清空状态
     logout: () => void;
-    // 刷新权限（如页面刷新时）
     refreshAuth: () => Promise<void>;
-    initAuth: () => void;
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -44,26 +32,33 @@ export const useAuthStore = create<AuthState>()(
             userInfo: null,
             authMenus: [],
             isLoading: false,
+            isAuthenticated: false,
 
             login: async (username, password) => {
                 try {
-                    // 1. 调用登录接口（拦截器会自动处理非200状态码）
+                    set({ isLoading: true });
+                    // 调用登录接口
                     const loginData = await apiLogin({ username, password });
-                    console.log('loginData::', loginData);
                     const { token, user } = loginData;
-                    localStorage.setItem('auth_token', token)
-                    localStorage.setItem('user_info', JSON.stringify(user))
+
+                    // 存储token和用户信息
+                    localStorage.setItem('auth_token', token);
+                    localStorage.setItem('user_info', JSON.stringify(user));
+
                     set({
                         token,
                         userInfo: user,
+                        isAuthenticated: true,
                     });
-                    const authAxiosRes = await apiGetAuthMenu();
-                    localStorage.setItem('authMenus', JSON.stringify(authAxiosRes))
+
+                    // 获取权限菜单
+                    const authAxiosRes = await getAuthMenu();
+                    localStorage.setItem('authMenus', JSON.stringify(authAxiosRes));
+
                     set({
                         authMenus: authAxiosRes,
                         isLoading: false,
                     });
-
                 } catch (error) {
                     console.error('登录失败:', error);
                     set({ isLoading: false });
@@ -72,19 +67,39 @@ export const useAuthStore = create<AuthState>()(
             },
 
             logout: () => {
-                delete axiosInstance.defaults.headers.common['Authorization'];
+                // 清除状态
                 set({
                     token: null,
                     userInfo: null,
                     authMenus: [],
+                    isAuthenticated: false,
                 });
-                window.location.href = '/login';
+
+                // 清除本地存储
+                localStorage.removeItem('auth_token');
+                localStorage.removeItem('user_info');
+                localStorage.removeItem('authMenus');
+
+                // 跳转到登录页，保留当前路径作为redirect参数
+                const currentPath = window.location.pathname;
+                if (currentPath !== '/login') {
+                    window.location.href = `/login?redirect=${encodeURIComponent(currentPath)}`;
+                }
             },
 
             refreshAuth: async () => {
-                // 暂未启用
+                try {
+                    set({ isLoading: true });
+                    const authAxiosRes = await getAuthMenu();
+                    set({
+                        authMenus: authAxiosRes,
+                        isLoading: false,
+                    });
+                } catch (error) {
+                    console.error('刷新权限失败:', error);
+                    get().logout(); // 刷新失败时登出
+                }
             },
-
             initAuth: () => {
                 const token = localStorage.getItem('auth_token');
                 const userInfo = localStorage.getItem('user_info');
@@ -92,7 +107,7 @@ export const useAuthStore = create<AuthState>()(
                 if (token && menusStr && userInfo) {
                     try {
                         const menus = JSON.parse(menusStr) as MenuItemType[];
-                        set({ token, userInfo: JSON.parse(userInfo) as UserInfoType, authMenus: menus });
+                        set({ token, userInfo: JSON.parse(userInfo), authMenus: menus });
                     } catch (e) {
                         console.error('解析菜单失败', e);
                     }
@@ -101,7 +116,11 @@ export const useAuthStore = create<AuthState>()(
         }),
         {
             name: 'auth-storage',
-            partialize: (state) => ({ token: state.token }),
+            partialize: (state) => ({
+                token: state.token,
+                userInfo: state.userInfo,
+                authMenus: state.authMenus
+            })
         }
     )
 );

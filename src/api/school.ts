@@ -13,6 +13,15 @@ export const getSchoolList = (params?: SchoolParams): Promise<{ list: SchoolItem
 };
 
 /**
+ * 获取学校列表(带班级信息)
+ * @param params 查询参数
+ * @returns 学校列表
+ */
+export const getSchoolListWithClass = (manufacturer_id: number): Promise<{ schools: SchoolItem[] }> => {
+    return request.get(`/schools/list-with-class?manufacturer_id=${manufacturer_id}`);
+};
+
+/**
  * 查询学校列表
  * @param params 查询参数
  * @returns 学校列表
